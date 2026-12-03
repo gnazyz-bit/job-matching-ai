@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Iterable
 
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -21,10 +22,15 @@ ROLES = {
 }
 
 SKILL_TERMS = sorted({s for skills in ROLES.values() for s in skills} | {
-    "Data Analysis", "Data Visualization", "DAX", "Power Query", "R", "React", "Kubernetes"
+    "Data Analysis", "Data Visualization", "DAX", "Power Query", "R", "React", "Kubernetes",
 }, key=len, reverse=True)
 ROLE_STOP = {"junior", "senior", "mid", "level", "lead", "remote", "intern", "associate", "staff", "principal", "ii", "iii", "i"}
 FEATURES = ["title_similarity", "role_overlap", "skill_overlap", "experience_fit", "salary_fit", "salary_known"]
+
+
+def normalize_title(title: str) -> str:
+    """Use one spelling for Fullstack, Full-Stack, and Full Stack."""
+    return re.sub(r"\bfull[\s‐‑‒–—-]*stack\b", "full stack", title.lower())
 
 
 def tokens(text):
@@ -33,9 +39,15 @@ def tokens(text):
 def safe_text(value):
     return "" if pd.isna(value) else str(value)
 
-def skills_in(text):
-    text = str(text)
-    return {s for s in SKILL_TERMS if re.search(r"(?<!\w)" + re.escape(s) + r"(?!\w)", text, re.I)}
+def skills_in(text: str, skill_terms: Iterable[str]) -> set[str]:
+    found = set()
+    for skill in skill_terms:
+        # Keep single-letter skills case-sensitive and distinguish C from C++ and C#.
+        ending = r"(?![\w+#])" if len(skill) == 1 else r"(?!\w)"
+        flags = 0 if len(skill) == 1 else re.IGNORECASE
+        if re.search(r"(?<!\w)" + re.escape(skill) + ending, text, flags):
+            found.add(skill)
+    return found
 
 def parse_levels(value):
     if isinstance(value, list):
@@ -48,6 +60,44 @@ def parse_levels(value):
     except (ValueError, SyntaxError):
         pass
     return value.lower()
+
+
+def minimum_experience_years(description: str) -> float | None:
+    """Read numeric minimums in English requirement lines."""
+    minimums = []
+    optional_section = False
+    for raw_line in description.lower().splitlines():
+        line = re.sub(r"^\W+", "", raw_line).rstrip()
+        if re.fullmatch(
+            r"(?:preferred|desired|optional|bonus|nice[- ]to[- ]have)(?:\s+[a-z -]+)?:?",
+            line,
+        ):
+            optional_section = True
+            continue
+        if line.endswith(":") or line in {"requirements", "qualifications", "responsibilities", "benefits"}:
+            optional_section = False
+        if optional_section or re.search(
+            r"\b(?:preferred|desirable|optional|not required|nice[- ]to[- ]have|"
+            r"a plus|or equivalent|or strong|education or experience|may be substituted)\b",
+            line,
+        ):
+            continue
+
+        match = re.match(
+            r"(?P<explicit>minimum(?: of)?\s+|at least\s+)?"
+            r"(?P<years>\d+(?:\.\d+)?)"
+            r"(?:\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?)?"
+            r"\s*(?:\+|or more)?\s+years?\b",
+            line,
+        )
+        if match and (
+            match["explicit"]
+            or re.search(r"\bexperience\b|^\s+working\b", line[match.end():])
+        ):
+            minimums.append(float(match["years"]))
+
+    return max(minimums, default=None)
+
 
 def experience_fit(years, level):
     level = parse_levels(level)
@@ -98,22 +148,36 @@ def create_profiles(real):
     return profiles
 
 def create_features(profiles, df):
-    titles = df["title"].fillna("").astype(str).tolist()
-    target_positions = [r["target_position"] for r in profiles]
+    titles = df["title"].fillna("").astype(str).map(normalize_title).tolist()
+    target_positions = [normalize_title(resume["target_position"]) for resume in profiles]
     vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words="english")
     matrix = vectorizer.fit_transform(titles + target_positions)
     similarity = cosine_similarity(matrix[len(titles):], matrix[:len(titles)])
-    vacancy_skills = [skills_in(safe_text(v)) for v in df["description"].tolist()]
+    profile_skills = [
+        [skill.strip() for skill in resume.get("skills", []) if skill.strip()]
+        for resume in profiles
+    ]
+    skill_terms = {skill.lower(): skill for skill in SKILL_TERMS}
+    for skills in profile_skills:
+        for skill in skills:
+            skill_terms.setdefault(skill.lower(), skill)
+    vacancy_skills = [
+        skills_in(safe_text(description), skill_terms.values())
+        for description in df["description"]
+    ]
     vacancy_levels = [parse_levels(v) for v in df["seniority"].tolist()] if "seniority" in df else [""] * len(df)
     records = []
     for person_index, resume in enumerate(profiles):
-        own_tokens = tokens(resume["target_position"])
-        owned_skills = {s.lower() for s in resume.get("skills", [])}
+        target_title = target_positions[person_index]
+        own_tokens = tokens(target_title)
+        owned_skills = {skill.lower() for skill in profile_skills[person_index]}
+        normalized_role = " ".join(
+            word for word in re.findall(r"[a-z]+", target_title) if word not in ROLE_STOP
+        )
         for vacancy_index, (_, vacancy) in enumerate(df.iterrows()):
-            vac_tokens = tokens(vacancy["title"])
-            normalized_role = " ".join(re.findall(r"[a-z]+", str(resume["target_position"]).lower()))
-            normalized_role = " ".join(t for t in normalized_role.split() if t not in ROLE_STOP)
-            vacancy_words = " ".join(re.findall(r"[a-z]+", str(vacancy["title"]).lower()))
+            vacancy_title = titles[vacancy_index]
+            vac_tokens = tokens(vacancy_title)
+            vacancy_words = " ".join(re.findall(r"[a-z]+", vacancy_title))
             exact_role = bool(normalized_role and re.search(r"(?<!\w)" + re.escape(normalized_role) + r"(?!\w)", vacancy_words))
             overlap = 1.0 if exact_role else len(own_tokens & vac_tokens) / max(len(own_tokens | vac_tokens), 1)
             mentioned = vacancy_skills[vacancy_index]

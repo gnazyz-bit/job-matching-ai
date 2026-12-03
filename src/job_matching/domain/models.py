@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 class Resume(BaseModel):
     """Данные кандидата для сопоставления с вакансиями."""
-
+    name: Optional[str] = None
     target_position: str = Field(min_length=1)
     skills: List[str] = Field(default_factory=list)
     experience_years: Optional[float] = Field(default=None, ge=0)

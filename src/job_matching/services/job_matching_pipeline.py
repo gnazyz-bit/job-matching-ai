@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import json
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from job_matching.data.resume_repository import ResumeRepository
 from job_matching.ml.features import (
     FEATURES,
     create_features,
+    minimum_experience_years,
     parse_levels,
     safe_text,
 )
@@ -20,17 +22,26 @@ from job_matching.services.recommendation_service import matching_reasons, resum
 
 def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
     resume_object = ResumeRepository().load(str(resume_path))
-    resume = resume_object.model_dump() if hasattr(resume_object, "model_dump") else resume_object.dict()
+    resume = (
+        resume_object.model_dump()
+        if hasattr(resume_object, "model_dump")
+        else resume_object.dict()
+    )
+
     vacancies = pd.read_csv(vacancies_path)
     required = {"title", "description"}
-    if not required.issubset(vacancies.columns):
-        raise ValueError("Missing vacancy columns: " + ", ".join(sorted(required - set(vacancies.columns))))
-    vacancies = vacancies.loc[vacancies["title"].notna() & vacancies["title"].astype(str).str.strip().ne("")].reset_index(drop=True)
+    missing = required - set(vacancies.columns)
+    if missing:
+        raise ValueError("Missing vacancy columns: " + ", ".join(sorted(missing)))
+
+    valid_titles = vacancies["title"].notna() & (
+        vacancies["title"].astype(str).str.strip().ne("")
+    )
+    vacancies = vacancies.loc[valid_titles].reset_index(drop=True)
     if len(vacancies) < 20:
         raise ValueError("At least 20 vacancies are required")
-    
-    profiles_path = Path("data/samples/synthetic_resumes.json")
 
+    profiles_path = Path("data/samples/synthetic_resumes.json")
     with profiles_path.open("r", encoding="utf-8") as file:
         profiles = json.load(file)
 
@@ -38,37 +49,53 @@ def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
         raise ValueError("Synthetic resumes file must contain a non-empty list")
 
     features = create_features(profiles, vacancies)
-
     model, synthetic, metrics, train_count, test_count = train_classifier(
         features, len(profiles)
     )
 
-    # Match the selected resume separately from the training profiles.
+    # Score the selected resume separately from the training profiles.
     candidates = create_features([resume], vacancies)
-    
     candidates["model_score"] = model.predict_proba(candidates[FEATURES])[:, 1]
-    # Disclose mismatches instead of letting an overly confident synthetic classifier hide them.
-    seniorities = candidates["vacancy_id"].map(lambda i: parse_levels(vacancies.iloc[int(i)].get("seniority", "")))
+
+    seniorities = candidates["vacancy_id"].map(
+        lambda index: parse_levels(vacancies.iloc[int(index)].get("seniority", ""))
+    )
     experience_factor = np.where(
         seniorities.str.contains("senior|lead|director|executive", regex=True),
         np.where(candidates["experience_fit"] < 0.38, 0.15, 1.0),
         np.where(candidates["experience_fit"] < 0.38, 0.65, 1.0),
     )
     candidates["match_score"] = candidates["model_score"] * experience_factor
-    # Prevent generic shared titles (e.g. Logistics Analyst vs Data Analyst) from dominating.
     candidates = candidates.loc[candidates["role_overlap"] >= 0.67].copy()
-    
-    
+
+    # Apply stated minimums only when the resume provides years of experience.
+    candidates["minimum_experience_years"] = candidates["vacancy_id"].map(
+        lambda index: minimum_experience_years(
+            safe_text(vacancies.at[index, "description"])
+        )
+    )
+    years = resume.get("experience_years")
+    if years is None:
+        experience_summary = (
+            "Resume experience was not provided. Stated minimums must be checked."
+        )
+    else:
+        below_minimum = candidates["minimum_experience_years"].gt(years)
+        excluded_count = int(below_minimum.sum())
+        candidates = candidates.loc[~below_minimum].copy()
+        experience_summary = (
+            f"Vacancies excluded because the resume is below a stated minimum: "
+            f"{excluded_count}"
+        )
+
     if candidates.empty:
         output = Path(output_dir)
         output.mkdir(parents=True, exist_ok=True)
 
         joblib.dump(model, output / "classifier.joblib")
-
-        synthetic[
-            ["profile_id", "vacancy_id", *FEATURES, "label"]
-        ].to_csv(output / "training_pairs.csv", index=False)
-
+        synthetic[["profile_id", "vacancy_id", *FEATURES, "label"]].to_csv(
+            output / "training_pairs.csv", index=False
+        )
         candidates.to_csv(output / "ranked_vacancies.csv", index=False)
 
         report = "\n".join([
@@ -78,6 +105,7 @@ def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
             "",
             "RECOMMENDED VACANCIES:",
             "No sufficiently matching vacancies were found in the current dataset.",
+            experience_summary,
             "",
             "RESUME SUGGESTIONS:",
             "No vacancy-specific suggestions are available because no matching vacancy was found.",
@@ -90,9 +118,7 @@ def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
             "This evaluation does not measure real-world hiring accuracy.",
         ]) + "\n"
 
-        (output / "recommendations_and_letter.txt").write_text(
-            report, encoding="utf-8"
-        )
+        (output / "recommendations_and_letter.txt").write_text(report, encoding="utf-8")
 
         return {
             "report": report,
@@ -101,29 +127,75 @@ def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
             "ranked_count": 0,
         }
 
-    candidates = candidates.sort_values("match_score", ascending=False).reset_index(drop=True)
-    columns = [c for c in ("title", "company", "url", "seniority", "salary_from", "salary_to", "salary_currency", "salary_period") if c in vacancies.columns]
-    ranked = candidates.merge(vacancies[columns], left_on="vacancy_id", right_index=True, how="left")
+    candidates = candidates.sort_values(
+        "match_score", ascending=False
+    ).reset_index(drop=True)
+
+    vacancy_columns = (
+        "title", "company", "url", "seniority",
+        "salary_from", "salary_to", "salary_currency", "salary_period",
+    )
+    columns = [column for column in vacancy_columns if column in vacancies.columns]
+    ranked = candidates.merge(
+        vacancies[columns], left_on="vacancy_id", right_index=True, how="left"
+    )
+
     if not 1 <= chosen_rank <= min(5, len(ranked)):
         raise ValueError("Chosen rank must refer to one of the first five recommendations")
+
     selected = ranked.iloc[chosen_rank - 1]
     vacancy = vacancies.iloc[int(selected["vacancy_id"])]
-    lines = ["JOB MATCHING AI — HIMALAYAS", "", "TRAINING NOTE: labels were generated by explicit rules, not human annotation.",
-             "Model scores are not verified probabilities of hiring suitability.", "", "RECOMMENDED VACANCIES:"]
+
+    lines = [
+        "JOB MATCHING AI — HIMALAYAS",
+        "",
+        "TRAINING NOTE: labels were generated by explicit rules, not human annotation.",
+        "Model scores are not verified probabilities of hiring suitability.",
+        experience_summary,
+        "",
+        "RECOMMENDED VACANCIES:",
+    ]
+
     for index, row in ranked.head(5).iterrows():
         lines.append(f"{index + 1}. {row['title']} — {safe_text(row.get('company'))}")
-        lines.append(f"   Model score: {row['match_score']:.3f} | Why: {'; '.join(matching_reasons(row))}")
+        reasons = "; ".join(matching_reasons(row))
+        lines.append(f"   Model score: {row['match_score']:.3f} | Why: {reasons}")
+
+        minimum = row["minimum_experience_years"]
+        if pd.notna(minimum):
+            lines.append(f"   Stated minimum experience: {minimum:g} year(s)")
+        else:
+            lines.append("   Minimum experience could not be determined from the description.")
+
         lines.append(f"   URL: {safe_text(row.get('url'))}")
-    lines += ["", f"RESUME SUGGESTIONS (vacancy #{chosen_rank}):"]
-    lines += ["- " + suggestion for suggestion in resume_advice(selected, resume)]
-    lines += ["", f"COVER LETTER (vacancy #{chosen_rank}):", create_cover_letter(resume, vacancy, selected["matched_skills"]),
-              "", "EVALUATION ON HELD-OUT RULE-LABELED PAIRS:", metrics,
-              "This evaluation does not measure real-world hiring accuracy."]
+
+    lines.extend(["", f"RESUME SUGGESTIONS (vacancy #{chosen_rank}):"])
+    lines.extend("- " + suggestion for suggestion in resume_advice(selected, resume))
+    lines.extend([
+        "",
+        f"COVER LETTER (vacancy #{chosen_rank}):",
+        create_cover_letter(resume, vacancy, selected["matched_skills"]),
+        "",
+        "EVALUATION ON HELD-OUT RULE-LABELED PAIRS:",
+        metrics,
+        "This evaluation does not measure real-world hiring accuracy.",
+    ])
+
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
+
     joblib.dump(model, output / "classifier.joblib")
-    synthetic[["profile_id", "vacancy_id", *FEATURES, "label"]].to_csv(output / "training_pairs.csv", index=False)
+    synthetic[["profile_id", "vacancy_id", *FEATURES, "label"]].to_csv(
+        output / "training_pairs.csv", index=False
+    )
     ranked.to_csv(output / "ranked_vacancies.csv", index=False)
+
     report = "\n".join(lines) + "\n"
     (output / "recommendations_and_letter.txt").write_text(report, encoding="utf-8")
-    return {"report": report, "training_count": train_count, "test_count": test_count, "ranked_count": len(ranked)}
+
+    return {
+        "report": report,
+        "training_count": train_count,
+        "test_count": test_count,
+        "ranked_count": len(ranked),
+    }

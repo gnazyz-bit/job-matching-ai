@@ -1,0 +1,16 @@
+{
+  "name": "Alex Morgan",
+  "target_position": "Full Stack Developer",
+  "experience_years": 3,
+  "skills": [
+    "JavaScript", "TypeScript", "React", "Node.js", "Express",
+    "PostgreSQL", "SQL", "REST APIs", "Git", "Docker", "Jest"
+  ],
+  "experience_description": "Developed and maintained web applications with React and Node.js. Built REST API endpoints, wrote integration tests, and worked with PostgreSQL and Docker.",
+  "projects": [
+    "Built an inventory dashboard with React, Express, and PostgreSQL.",
+    "Built a booking application with TypeScript, role-based access, and integration tests."
+  ],
+  "expected_salary": 4500,
+  "salary_currency": "USD"
+}
