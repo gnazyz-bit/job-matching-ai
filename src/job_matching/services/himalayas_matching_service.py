@@ -9,7 +9,10 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 from job_matching.domain.models import Resume
-from job_matching.matching.skills_matching import match_skills
+from job_matching.matching.skills_matching import (
+    match_skills,
+    calculate_skill_overlap,
+)
 
 
 def calculate_title_scores(
@@ -148,12 +151,6 @@ def match_himalayas_vacancies(
 
     results: List[dict] = []
 
-    candidate_skill_count = len({
-        skill.strip().casefold()
-        for skill in resume.skills
-        if skill.strip()
-    })
-
     for (_, job), title_score in zip(
         vacancies.iterrows(),
         title_scores,
@@ -169,12 +166,9 @@ def match_himalayas_vacancies(
             description,
         )
 
-        matched_count = skills_result["matched_count"]
-
-        skill_score = (
-            matched_count / candidate_skill_count
-            if candidate_skill_count > 0
-            else 0.0
+        skill_score = calculate_skill_overlap(
+            resume.skills,
+            skills_result["detected_skills"],
         )
 
         experience_years = resume.experience_years

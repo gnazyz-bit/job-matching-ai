@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Iterable
 
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from job_matching.matching.skills_matching import (
+    calculate_skill_overlap,
+    extract_skills,
+)
 
 ROLES = {
     "Data Analyst": ["Python", "SQL", "Excel", "Power BI", "Pandas", "Tableau"],
@@ -21,9 +24,6 @@ ROLES = {
     "Financial Analyst": ["Excel", "Financial Modeling", "Finance", "SQL"],
 }
 
-SKILL_TERMS = sorted({s for skills in ROLES.values() for s in skills} | {
-    "Data Analysis", "Data Visualization", "DAX", "Power Query", "R", "React", "Kubernetes",
-}, key=len, reverse=True)
 ROLE_STOP = {"junior", "senior", "mid", "level", "lead", "remote", "intern", "associate", "staff", "principal", "ii", "iii", "i"}
 FEATURES = ["title_similarity", "role_overlap", "skill_overlap", "experience_fit", "salary_fit", "salary_known"]
 
@@ -38,16 +38,6 @@ def tokens(text):
 
 def safe_text(value):
     return "" if pd.isna(value) else str(value)
-
-def skills_in(text: str, skill_terms: Iterable[str]) -> set[str]:
-    found = set()
-    for skill in skill_terms:
-        # Keep single-letter skills case-sensitive and distinguish C from C++ and C#.
-        ending = r"(?![\w+#])" if len(skill) == 1 else r"(?!\w)"
-        flags = 0 if len(skill) == 1 else re.IGNORECASE
-        if re.search(r"(?<!\w)" + re.escape(skill) + ending, text, flags):
-            found.add(skill)
-    return found
 
 def parse_levels(value):
     if isinstance(value, list):
@@ -157,14 +147,12 @@ def create_features(profiles, df):
         [skill.strip() for skill in resume.get("skills", []) if skill.strip()]
         for resume in profiles
     ]
-    skill_terms = {skill.lower(): skill for skill in SKILL_TERMS}
-    for skills in profile_skills:
-        for skill in skills:
-            skill_terms.setdefault(skill.lower(), skill)
+
     vacancy_skills = [
-        skills_in(safe_text(description), skill_terms.values())
+        extract_skills(safe_text(description))
         for description in df["description"]
     ]
+    
     vacancy_levels = [parse_levels(v) for v in df["seniority"].tolist()] if "seniority" in df else [""] * len(df)
     records = []
     for person_index, resume in enumerate(profiles):
@@ -182,7 +170,7 @@ def create_features(profiles, df):
             overlap = 1.0 if exact_role else len(own_tokens & vac_tokens) / max(len(own_tokens | vac_tokens), 1)
             mentioned = vacancy_skills[vacancy_index]
             matched = sorted((s for s in mentioned if s.lower() in owned_skills), key=str.lower)
-            skill_overlap = len(matched) / max(len(owned_skills), 1)
+            skill_overlap = calculate_skill_overlap(owned_skills, mentioned)
             sf, sk = salary_fit(resume.get("expected_salary"), resume.get("salary_currency"), vacancy)
             records.append({"profile_id": person_index, "vacancy_id": vacancy_index,
                             "title_similarity": float(similarity[person_index, vacancy_index]),
