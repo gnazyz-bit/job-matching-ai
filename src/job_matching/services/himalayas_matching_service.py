@@ -14,6 +14,9 @@ from job_matching.matching.skills_matching import (
 from job_matching.matching.experience_matching import (
     calculate_experience_fit,
 )
+from job_matching.matching.vacancy_filters import (
+    filter_vacancies,
+)
 
 def calculate_title_scores(
     candidate_title: str,
@@ -100,7 +103,10 @@ def match_himalayas_vacancies(
         raise ValueError(
             "Vacancies must contain title and description."
         )
-
+    vacancies, _ = filter_vacancies(
+        vacancies,
+        country=resume.country,
+    )
     if vacancies.empty:
         return vacancies.copy()
 

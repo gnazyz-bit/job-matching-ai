@@ -15,6 +15,7 @@ class Resume(BaseModel):
     education: Optional[str] = None
     expected_salary: Optional[float] = Field(default=None, ge=0)
     salary_currency: Optional[str] = None
+    country: Optional[str] = None
 
     @field_validator("target_position")
     @classmethod
@@ -23,6 +24,16 @@ class Resume(BaseModel):
         if not value:
             raise ValueError("Укажите желаемую должность.")
         return value
+
+    @field_validator("country")
+    @classmethod
+    def validate_country(
+        cls, value: Optional[str]
+    ) -> Optional[str]:
+        if value is None:
+            return None
+
+        return value.strip() or None
 
 
 class Vacancy(BaseModel):
