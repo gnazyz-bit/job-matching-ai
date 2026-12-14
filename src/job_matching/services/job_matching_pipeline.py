@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 
@@ -15,12 +13,17 @@ from job_matching.ml.features import (
     parse_levels,
     safe_text,
 )
-from job_matching.ml.training import train_classifier
 from job_matching.services.cover_letter_service import create_cover_letter
 from job_matching.services.recommendation_service import matching_reasons, resume_advice
+from job_matching.ml.artifacts import load_artifacts
 
-
-def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
+def run_pipeline(
+    resume_path,
+    vacancies_path,
+    output_dir,
+    chosen_rank=1,
+    model_dir="models",
+):
     resume_object = ResumeRepository().load(str(resume_path))
     resume = (
         resume_object.model_dump()
@@ -38,23 +41,32 @@ def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
         vacancies["title"].astype(str).str.strip().ne("")
     )
     vacancies = vacancies.loc[valid_titles].reset_index(drop=True)
-    if len(vacancies) < 20:
-        raise ValueError("At least 20 vacancies are required")
+    if vacancies.empty:
+        raise ValueError("No valid vacancies were found")
 
-    profiles_path = Path("data/samples/synthetic_resumes.json")
-    with profiles_path.open("r", encoding="utf-8") as file:
-        profiles = json.load(file)
 
-    if not isinstance(profiles, list) or not profiles:
-        raise ValueError("Synthetic resumes file must contain a non-empty list")
+    model, vectorizer, metadata = load_artifacts(
+        model_dir
+    )
 
-    features = create_features(profiles, vacancies)
-    model, synthetic, metrics, train_count, test_count = train_classifier(
-        features, len(profiles)
+    train_count = metadata["train_count"]
+    test_count = metadata["test_count"]
+
+    evaluation_path = Path(model_dir) / "evaluation.txt"
+
+    metrics = (
+        evaluation_path.read_text(encoding="utf-8")
+        if evaluation_path.is_file()
+        else "Training evaluation report is unavailable."
     )
 
     # Score the selected resume separately from the training profiles.
-    candidates = create_features([resume], vacancies)
+    candidates = create_features(
+        [resume],
+        vacancies,
+        vectorizer=vectorizer,
+    )
+
     candidates["model_score"] = model.predict_proba(candidates[FEATURES])[:, 1]
 
     seniorities = candidates["vacancy_id"].map(
@@ -92,10 +104,6 @@ def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
         output = Path(output_dir)
         output.mkdir(parents=True, exist_ok=True)
 
-        joblib.dump(model, output / "classifier.joblib")
-        synthetic[["profile_id", "vacancy_id", *FEATURES, "label"]].to_csv(
-            output / "training_pairs.csv", index=False
-        )
         candidates.to_csv(output / "ranked_vacancies.csv", index=False)
 
         report = "\n".join([
@@ -113,7 +121,7 @@ def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
             "COVER LETTER:",
             "Not generated because no suitable vacancy was selected.",
             "",
-            "EVALUATION ON HELD-OUT RULE-LABELED PAIRS:",
+            "PREVIOUS TRAINING EVALUATION ON HELD-OUT RULE-LABELED PAIRS:",
             metrics,
             "This evaluation does not measure real-world hiring accuracy.",
         ]) + "\n"
@@ -184,10 +192,6 @@ def run_pipeline(resume_path, vacancies_path, output_dir, chosen_rank=1):
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
 
-    joblib.dump(model, output / "classifier.joblib")
-    synthetic[["profile_id", "vacancy_id", *FEATURES, "label"]].to_csv(
-        output / "training_pairs.csv", index=False
-    )
     ranked.to_csv(output / "ranked_vacancies.csv", index=False)
 
     report = "\n".join(lines) + "\n"

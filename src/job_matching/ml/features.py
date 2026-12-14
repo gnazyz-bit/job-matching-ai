@@ -102,24 +102,56 @@ def salary_fit(expected, expected_currency, vacancy):
         return 0.5, 0.0
     return (1.0 if amount <= upper else max(0.0, upper / amount)), 1.0
 
-def create_profiles(real):
-    profiles = []
-    for role, role_skills in ROLES.items():
-        for years in (0, 3, 7):
-            profiles.append({"target_position": ("Junior " if years == 0 else "") + role,
-                             "skills": role_skills[: (3 if years == 0 else len(role_skills))],
-                             "experience_years": years,
-                             "expected_salary": 2500 if years == 0 else (4500 if years == 3 else 7500),
-                             "salary_currency": "USD"})
-    profiles.append(real)
-    return profiles
 
-def create_features(profiles, df):
-    titles = df["title"].fillna("").astype(str).map(normalize_title).tolist()
-    target_positions = [normalize_title(resume["target_position"]) for resume in profiles]
-    vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words="english")
-    matrix = vectorizer.fit_transform(titles + target_positions)
-    similarity = cosine_similarity(matrix[len(titles):], matrix[:len(titles)])
+def fit_title_vectorizer(profiles, df):
+    """Fit TF-IDF on training vacancy and profile titles."""
+
+    titles = (
+        df["title"]
+        .fillna("")
+        .astype(str)
+        .map(normalize_title)
+        .tolist()
+    )
+
+    target_positions = [
+        normalize_title(resume["target_position"])
+        for resume in profiles
+    ]
+
+    vectorizer = TfidfVectorizer(
+        ngram_range=(1, 2),
+        stop_words="english",
+    )
+
+    vectorizer.fit(titles + target_positions)
+
+    return vectorizer
+
+
+def create_features(profiles, df, vectorizer):
+    titles = (
+        df["title"]
+        .fillna("")
+        .astype(str)
+        .map(normalize_title)
+        .tolist()
+    )
+
+    target_positions = [
+        normalize_title(resume["target_position"])
+        for resume in profiles
+    ]
+
+    matrix = vectorizer.transform(
+        titles + target_positions
+    )
+
+    similarity = cosine_similarity(
+        matrix[len(titles):],
+        matrix[:len(titles)]
+    )
+
     profile_skills = [
         [skill.strip() for skill in resume.get("skills", []) if skill.strip()]
         for resume in profiles
@@ -129,7 +161,7 @@ def create_features(profiles, df):
         extract_skills(safe_text(description))
         for description in df["description"]
     ]
-    
+
     vacancy_levels = [parse_levels(v) for v in df["seniority"].tolist()] if "seniority" in df else [""] * len(df)
     records = []
     for person_index, resume in enumerate(profiles):

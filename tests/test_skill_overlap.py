@@ -2,7 +2,10 @@
 import pandas as pd
 import pytest
 
-from job_matching.ml.features import create_features
+from job_matching.ml.features import (
+    create_features,
+    fit_title_vectorizer,
+)
 from job_matching.matching.skills_matching import (
     extract_skills,
     calculate_skill_overlap,
@@ -41,7 +44,16 @@ def test_skill_overlap(skills, expected):
         ]
     )
 
-    features = create_features(profiles, vacancies)
+    vectorizer = fit_title_vectorizer(
+        profiles,
+        vacancies,
+    )
+
+    features = create_features(
+        profiles,
+        vacancies,
+        vectorizer=vectorizer,
+    )
 
     assert features.iloc[0]["skill_overlap"] == pytest.approx(expected)
     
@@ -96,6 +108,7 @@ def test_skill_overlap_duplicate_skills():
         ["Python", "SQL", "Excel"],
     ) == pytest.approx(2 / 3)
 
+
 @pytest.mark.parametrize(
     "skills, expected",
     [
@@ -130,8 +143,17 @@ def test_baseline_and_ml_skill_consistency(skills, expected):
         resume, vacancies
     )
 
+    profiles = [resume.model_dump()]
+
+    vectorizer = fit_title_vectorizer(
+        profiles,
+        vacancies,
+    )
+
     ml_features = create_features(
-        [resume.model_dump()], vacancies
+        profiles,
+        vacancies,
+        vectorizer=vectorizer,
     )
 
     baseline_score = baseline.iloc[0]["skill_score"]
@@ -141,6 +163,3 @@ def test_baseline_and_ml_skill_consistency(skills, expected):
         expected, abs=0.0001
     )
     assert ml_score == pytest.approx(expected)
-    assert baseline_score == pytest.approx(
-        ml_score, abs=0.0001
-    )

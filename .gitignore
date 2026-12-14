@@ -29,3 +29,13 @@ Thumbs.db
 build/
 dist/
 data/processed/job_matching_results/
+
+# Pytest cache
+.pytest_cache/
+
+# Generated job matching results
+data/processed/job_matching_*_results/
+data/processed/job_matching_*_v2/
+
+# Generated training data
+models/training_pairs.csv

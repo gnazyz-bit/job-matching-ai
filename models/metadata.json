@@ -1,0 +1,20 @@
+{
+  "artifact_version": 1,
+  "model_type": "LogisticRegression",
+  "vectorizer_type": "TfidfVectorizer",
+  "trained_at": "2026-12-14T13:41:04.054149+00:00",
+  "sklearn_version": "1.10.0",
+  "features": [
+    "title_similarity",
+    "role_overlap",
+    "skill_overlap",
+    "experience_fit",
+    "salary_fit",
+    "salary_known"
+  ],
+  "train_count": 24800,
+  "test_count": 6200,
+  "label_type": "weak_rule_based_labels",
+  "random_state": 42,
+  "test_size": 0.2
+}
