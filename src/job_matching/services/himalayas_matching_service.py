@@ -1,6 +1,4 @@
-
 """Experimental resume matching service for Himalayas vacancies."""
-import ast
 import re
 from typing import List
 
@@ -13,7 +11,9 @@ from job_matching.matching.skills_matching import (
     match_skills,
     calculate_skill_overlap,
 )
-
+from job_matching.matching.experience_matching import (
+    calculate_experience_fit,
+)
 
 def calculate_title_scores(
     candidate_title: str,
@@ -41,56 +41,16 @@ def calculate_title_scores(
 
     return scores.tolist()
 
-
-
 def calculate_seniority_score(
-    experience_years: float,
+    experience_years: float | None,
     seniority: object,
 ) -> float:
     """Estimate compatibility with vacancy seniority."""
 
-    if isinstance(seniority, str):
-        try:
-            seniority = ast.literal_eval(seniority)
-        except (ValueError, SyntaxError):
-            seniority = [seniority]
-
-    if not isinstance(seniority, (list, tuple)):
-        return 0.5
-
-    levels = {
-        str(level).strip().casefold()
-        for level in seniority
-    }
-
-    if experience_years < 1:
-        if levels & {"entry-level", "internship", "junior"}:
-            return 1.0
-
-        if levels & {"mid-level", "mid"}:
-            return 0.4
-
-        if levels & {
-            "senior",
-            "lead",
-            "manager",
-            "director",
-            "executive",
-        }:
-            return 0.0
-
-    if experience_years < 3:
-        if levels & {"entry-level", "junior", "mid-level"}:
-            return 1.0
-
-        if levels & {"senior", "lead"}:
-            return 0.3
-
-    if experience_years >= 3:
-        if levels & {"mid-level", "senior"}:
-            return 1.0
-
-    return 0.5
+    return calculate_experience_fit(
+        experience_years,
+        seniority,
+    )
 
 def calculate_role_score(
     candidate_title: str,
@@ -171,16 +131,10 @@ def match_himalayas_vacancies(
             skills_result["detected_skills"],
         )
 
-        experience_years = resume.experience_years
-
-        seniority_score = (
-            calculate_seniority_score(
-                experience_years,
+        seniority_score = calculate_seniority_score(
+                resume.experience_years,
                 job.get("seniority"),
             )
-            if experience_years is not None
-            else 0.5
-        )
 
         role_score = calculate_role_score(
             resume.target_position,

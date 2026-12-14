@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import re
 
 import pandas as pd
@@ -9,6 +8,10 @@ from sklearn.metrics.pairwise import cosine_similarity
 from job_matching.matching.skills_matching import (
     calculate_skill_overlap,
     extract_skills,
+)
+from job_matching.matching.experience_matching import (
+    calculate_experience_fit,
+    parse_levels,
 )
 
 ROLES = {
@@ -38,19 +41,6 @@ def tokens(text):
 
 def safe_text(value):
     return "" if pd.isna(value) else str(value)
-
-def parse_levels(value):
-    if isinstance(value, list):
-        return " ".join(str(x) for x in value).lower()
-    value = safe_text(value)
-    try:
-        decoded = ast.literal_eval(value)
-        if isinstance(decoded, list):
-            return " ".join(str(x) for x in decoded).lower()
-    except (ValueError, SyntaxError):
-        pass
-    return value.lower()
-
 
 def minimum_experience_years(description: str) -> float | None:
     """Read numeric minimums in English requirement lines."""
@@ -88,21 +78,8 @@ def minimum_experience_years(description: str) -> float | None:
 
     return max(minimums, default=None)
 
-
 def experience_fit(years, level):
-    level = parse_levels(level)
-    years = float(years or 0)
-    if any(s in level for s in ("director", "executive")):
-        threshold = 8
-    elif any(s in level for s in ("senior", "lead")):
-        threshold = 5
-    elif any(s in level for s in ("mid-level", "mid level", "manager")):
-        threshold = 2
-    elif any(s in level for s in ("entry", "junior", "intern")):
-        threshold = 0
-    else:
-        return 0.5
-    return 1.0 if years >= threshold else max(0.0, years / max(threshold, 1))
+    return calculate_experience_fit(years, level)
 
 def salary_fit(expected, expected_currency, vacancy):
     """Only compare like-for-like currency; resume expectation assumed monthly."""
@@ -175,7 +152,10 @@ def create_features(profiles, df):
             records.append({"profile_id": person_index, "vacancy_id": vacancy_index,
                             "title_similarity": float(similarity[person_index, vacancy_index]),
                             "role_overlap": float(overlap), "skill_overlap": float(skill_overlap),
-                            "experience_fit": experience_fit(resume.get("experience_years", 0), vacancy_levels[vacancy_index]),
+                            "experience_fit": experience_fit(
+                                resume.get("experience_years"),
+                                vacancy_levels[vacancy_index],
+                            ),
                             "salary_fit": sf, "salary_known": sk,
                             "matched_skills": ", ".join(matched),
                             "mentioned_skills": ", ".join(sorted(mentioned, key=str.lower))})
