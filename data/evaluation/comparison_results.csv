@@ -1,0 +1,5 @@
+Candidate,Method,Precision@5,Recall@5,NDCG@5
+Data Engineer,Baseline,0.4,0.6666666666666666,0.4776237035032179
+Data Engineer,Logistic Regression,0.4,0.6666666666666666,0.49818925746641285
+Customer Service Representative,Baseline,1.0,0.625,0.7994765465672335
+Customer Service Representative,Logistic Regression,1.0,0.625,0.8151510484299679

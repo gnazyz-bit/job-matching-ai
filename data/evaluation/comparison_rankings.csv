@@ -1,0 +1,41 @@
+candidate,method,rank,source_vacancy_id,title,score,relevance
+Data Engineer,Baseline,1,https://himalayas.app/companies/m-0-labs/jobs/senior-data-engineer,Senior Data Engineer,0.7488,0
+Data Engineer,Baseline,2,https://himalayas.app/companies/infracloud/jobs/senior-spark-qa-engineer-5176627493,Senior Spark QA Engineer,0.3193,1
+Data Engineer,Baseline,3,https://himalayas.app/companies/upstart/jobs/senior-software-engineer-machine-learning-platform,Senior Software Engineer - Machine Learning Platform,0.3119,0
+Data Engineer,Baseline,4,https://himalayas.app/companies/vivantify-technology-solutions-india-pvt-ltd/jobs/senior-specialist-data-engineering-2240293534,Senior Specialist – Data Engineering,0.2632,0
+Data Engineer,Baseline,5,https://himalayas.app/companies/reddit/jobs/machine-learning-engineer-ads,"Machine Learning Engineer, Ads",0.2444,1
+Data Engineer,Baseline,6,https://himalayas.app/companies/mercury-insurance/jobs/director-data-warehouse-engineering,"Director, Data Warehouse Engineering",0.2256,0
+Data Engineer,Baseline,7,https://himalayas.app/companies/rvo-health/jobs/people-data-analyst,People Data Analyst,0.2187,1
+Data Engineer,Baseline,8,https://himalayas.app/companies/g-a-c-group/jobs/data-entry-tariff-analyst,Data Entry - Tariff Analyst,0.161,0
+Data Engineer,Baseline,9,https://himalayas.app/companies/leidos/jobs/energy-market-analyst,Energy Market Analyst,0.06,0
+Data Engineer,Baseline,10,https://himalayas.app/companies/the-consultant-agency/jobs/social-media-manager,Social Media Manager,0.06,0
+Data Engineer,Logistic Regression,1,https://himalayas.app/companies/m-0-labs/jobs/senior-data-engineer,Senior Data Engineer,0.9999965615471691,0
+Data Engineer,Logistic Regression,2,https://himalayas.app/companies/infracloud/jobs/senior-spark-qa-engineer-5176627493,Senior Spark QA Engineer,0.7981500821136629,1
+Data Engineer,Logistic Regression,3,https://himalayas.app/companies/vivantify-technology-solutions-india-pvt-ltd/jobs/senior-specialist-data-engineering-2240293534,Senior Specialist – Data Engineering,0.3772964416780544,0
+Data Engineer,Logistic Regression,4,https://himalayas.app/companies/rvo-health/jobs/people-data-analyst,People Data Analyst,0.24128043575193978,1
+Data Engineer,Logistic Regression,5,https://himalayas.app/companies/upstart/jobs/senior-software-engineer-machine-learning-platform,Senior Software Engineer - Machine Learning Platform,0.2267657804318003,0
+Data Engineer,Logistic Regression,6,https://himalayas.app/companies/reddit/jobs/machine-learning-engineer-ads,"Machine Learning Engineer, Ads",0.14537005269558187,1
+Data Engineer,Logistic Regression,7,https://himalayas.app/companies/g-a-c-group/jobs/data-entry-tariff-analyst,Data Entry - Tariff Analyst,0.08487794455692989,0
+Data Engineer,Logistic Regression,8,https://himalayas.app/companies/mercury-insurance/jobs/director-data-warehouse-engineering,"Director, Data Warehouse Engineering",0.025547352962315924,0
+Data Engineer,Logistic Regression,9,https://himalayas.app/companies/leidos/jobs/energy-market-analyst,Energy Market Analyst,0.0023920654126082332,0
+Data Engineer,Logistic Regression,10,https://himalayas.app/companies/the-consultant-agency/jobs/social-media-manager,Social Media Manager,0.0023920654126082332,0
+Customer Service Representative,Baseline,1,https://himalayas.app/companies/csc-generation/jobs/bilingual-customer-service-representative-seasonal,Bilingual Customer Service Representative - Seasonal,0.6548,2
+Customer Service Representative,Baseline,2,https://himalayas.app/companies/teleperformanceusa/jobs/remote-customer-service-representative-bilingual-canadian-french-english,Remote --- Customer Service Representative - Bilingual Canadian French/English,0.5095,2
+Customer Service Representative,Baseline,3,https://himalayas.app/companies/entrepreneur-cooperative/jobs/bilingual-customer-service-scheduling-assistant-healthcare-4623579271,Bilingual Customer Service & Scheduling Assistant (Healthcare),0.3152,1
+Customer Service Representative,Baseline,4,https://himalayas.app/companies/palmetto-state-armory/jobs/customer-service-rep,Customer Service Rep,0.2482,2
+Customer Service Representative,Baseline,5,https://himalayas.app/companies/lifelancer/jobs/client-services-representative-2,Client Services Representative 2,0.2325,1
+Customer Service Representative,Baseline,6,https://himalayas.app/companies/workwave/jobs/customer-success-manager-1599821855,Customer Success Manager,0.2049,1
+Customer Service Representative,Baseline,7,https://himalayas.app/companies/firemon/jobs/customer-success-manager-9402238241,Customer Success Manager,0.1453,0
+Customer Service Representative,Baseline,8,https://himalayas.app/companies/instacart/jobs/bilingual-cx-specialist-french,Bilingual CX Specialist (French),0.1125,2
+Customer Service Representative,Baseline,9,https://himalayas.app/companies/nuvant-consulting-group/jobs/virtual-client-coordinator-181856100,Virtual Client Coordinator,0.095,2
+Customer Service Representative,Baseline,10,https://himalayas.app/companies/grafana-labs/jobs/senior-backend-software-engineer-loki-nasa-remote-209094286,Senior Backend Software Engineer - Loki | NASA | Remote,0.051,0
+Customer Service Representative,Logistic Regression,1,https://himalayas.app/companies/csc-generation/jobs/bilingual-customer-service-representative-seasonal,Bilingual Customer Service Representative - Seasonal,0.9999945720418142,2
+Customer Service Representative,Logistic Regression,2,https://himalayas.app/companies/teleperformanceusa/jobs/remote-customer-service-representative-bilingual-canadian-french-english,Remote --- Customer Service Representative - Bilingual Canadian French/English,0.9999892109699475,2
+Customer Service Representative,Logistic Regression,3,https://himalayas.app/companies/palmetto-state-armory/jobs/customer-service-rep,Customer Service Rep,0.9250880522588225,2
+Customer Service Representative,Logistic Regression,4,https://himalayas.app/companies/entrepreneur-cooperative/jobs/bilingual-customer-service-scheduling-assistant-healthcare-4623579271,Bilingual Customer Service & Scheduling Assistant (Healthcare),0.6036322990994981,1
+Customer Service Representative,Logistic Regression,5,https://himalayas.app/companies/lifelancer/jobs/client-services-representative-2,Client Services Representative 2,0.1350724450937518,1
+Customer Service Representative,Logistic Regression,6,https://himalayas.app/companies/workwave/jobs/customer-success-manager-1599821855,Customer Success Manager,0.10906708926375591,1
+Customer Service Representative,Logistic Regression,7,https://himalayas.app/companies/instacart/jobs/bilingual-cx-specialist-french,Bilingual CX Specialist (French),0.01169057134528932,2
+Customer Service Representative,Logistic Regression,8,https://himalayas.app/companies/firemon/jobs/customer-success-manager-9402238241,Customer Success Manager,0.007456422305639151,0
+Customer Service Representative,Logistic Regression,9,https://himalayas.app/companies/nuvant-consulting-group/jobs/virtual-client-coordinator-181856100,Virtual Client Coordinator,0.006900685998741403,2
+Customer Service Representative,Logistic Regression,10,https://himalayas.app/companies/grafana-labs/jobs/senior-backend-software-engineer-loki-nasa-remote-209094286,Senior Backend Software Engineer - Loki | NASA | Remote,0.00025815402626658414,0
